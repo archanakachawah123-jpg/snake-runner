@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snakey 🐍</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #050508;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+  }
+
+  #game-root {
+    font-family: 'Press Start 2P', monospace;
+    background: #0a0a0f;
+    color: #39ff14;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 32px;
+    min-height: 520px;
+    border-radius: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #game-root::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(57,255,20,0.03) 2px,
+      rgba(57,255,20,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 360px;
+    margin-bottom: 12px;
+    font-size: 8px;
+    color: #39ff14;
+    z-index: 1;
+    text-shadow: 0 0 8px #39ff14;
+  }
+
+  #canvas {
+    border: 2px solid #39ff14;
+    box-shadow: 0 0 20px rgba(57,255,20,0.4), inset 0 0 40px rgba(0,0,0,0.8);
+    background: #050508;
+    z-index: 1;
+    image-rendering: pixelated;
+    display: block;
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    background: rgba(5,5,8,0.85);
+    border-radius: 12px;
+  }
+
+  #overlay h1 {
+    font-size: 20px;
+    color: #39ff14;
+    text-shadow: 0 0 16px #39ff14;
+    margin: 0 0 8px;
+    letter-spacing: 2px;
+  }
+
+  #overlay .sub {
+    font-size: 7px;
+    color: #aaa;
+    margin-bottom: 28px;
+    letter-spacing: 1px;
+  }
+
+  #overlay .hi {
+    font-size: 7px;
+    color: #ff00ff;
+    text-shadow: 0 0 8px #ff00ff;
+    margin-bottom: 24px;
+  }
+
+  #start-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    background: #39ff14;
+    color: #050508;
+    border: none;
+    padding: 12px 28px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    box-shadow: 0 0 16px rgba(57,255,20,0.6);
+    border-radius: 2px;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+
+  #start-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 28px rgba(57,255,20,0.9);
+  }
+
+  #controls-hint {
+    margin-top: 18px;
+    font-size: 6px;
+    color: #555;
+    letter-spacing: 1px;
+    text-align: center;
+    line-height: 2;
+    z-index: 1;
+  }
+
+  #dpad {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+    grid-template-rows: repeat(3, 44px);
+    gap: 4px;
+    margin-top: 18px;
+    z-index: 1;
+  }
+
+  .dpad-btn {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 14px;
+    background: rgba(57,255,20,0.12);
+    color: #39ff14;
+    border: 1.5px solid rgba(57,255,20,0.4);
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: background 0.1s;
+  }
+
+  .dpad-btn:active { background: rgba(57,255,20,0.35); }
+  .dpad-empty { background: none; border: none; pointer-events: none; }
+
+  #score-flash {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 10px;
+    color: #ff00ff;
+    text-shadow: 0 0 12px #ff00ff;
+    z-index: 20;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+</style>
+</head>
+<body>
+<div id="game-root">
+  <div id="hud">
+    <span>SCORE: <span id="score-val">0</span></span>
+    <span>BEST: <span id="hi-val">0</span></span>
+    <span>LVL <span id="lvl-val">1</span></span>
+  </div>
+
+  <canvas id="canvas" width="320" height="320"></canvas>
+  <div id="score-flash">+1</div>
+
+  <div id="dpad">
+    <div class="dpad-empty"></div>
+    <button class="dpad-btn" id="btn-up">▲</button>
+    <div class="dpad-empty"></div>
+    <button class="dpad-btn" id="btn-left">◄</button>
+    <div class="dpad-empty"></div>
+    <button class="dpad-btn" id="btn-right">►</button>
+    <div class="dpad-empty"></div>
+    <button class="dpad-btn" id="btn-down">▼</button>
+    <div class="dpad-empty"></div>
+  </div>
+
+  <div id="controls-hint">WASD or ARROW KEYS on desktop</div>
+
+  <div id="overlay">
+    <h1>🐍 SNAKEY</h1>
+    <div class="sub">THE NOSTALGIA HIT DIFFERENT</div>
+    <div class="hi" id="overlay-hi" style="display:none">
+      HI-SCORE: <span id="overlay-hi-val">0</span>
+    </div>
+    <button id="start-btn">PLAY</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const GRID = 16;
+  const CELL = 20;
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+
+  let snake, dir, nextDir, food, score, hiScore, level, speed, loop, running, dead;
+  hiScore = 0;
+
+  function init() {
+    snake = [{x:8,y:8},{x:7,y:8},{x:6,y:8}];
+    dir = {x:1,y:0};
+    nextDir = {x:1,y:0};
+    score = 0;
+    level = 1;
+    speed = 150;
+    dead = false;
+    running = true;
+    placeFood();
+    updateHUD();
+    document.getElementById('overlay').style.display = 'none';
+    if(loop) clearInterval(loop);
+    loop = setInterval(tick, speed);
+  }
+
+  function placeFood() {
+    let pos;
+    do {
+      pos = {x: Math.floor(Math.random()*GRID), y: Math.floor(Math.random()*GRID)};
+    } while(snake.some(s=>s.x===pos.x&&s.y===pos.y));
+    food = pos;
+  }
+
+  function tick() {
+    dir = nextDir;
+    const head = {x: snake[0].x + dir.x, y: snake[0].y + dir.y};
+
+    if(head.x<0||head.x>=GRID||head.y<0||head.y>=GRID||snake.some(s=>s.x===head.x&&s.y===head.y)) {
+      gameOver(); return;
+    }
+
+    snake.unshift(head);
+
+    if(head.x===food.x&&head.y===food.y) {
+      score++;
+      if(score > hiScore) hiScore = score;
+      level = Math.floor(score/5)+1;
+      speed = Math.max(60, 150 - (level-1)*15);
+      clearInterval(loop);
+      loop = setInterval(tick, speed);
+      placeFood();
+      flashScore();
+    } else {
+      snake.pop();
+    }
+
+    updateHUD();
+    draw();
+  }
+
+  function flashScore() {
+    const el = document.getElementById('score-flash');
+    el.style.opacity = '1';
+    setTimeout(()=>el.style.opacity='0', 400);
+  }
+
+  function gameOver() {
+    dead = true;
+    running = false;
+    clearInterval(loop);
+    drawDead();
+    setTimeout(showOverlay, 800);
+  }
+
+  function showOverlay() {
+    const ov = document.getElementById('overlay');
+    ov.querySelector('h1').textContent = score > 0 ? 'GAME OVER' : '🐍 SNAKEY';
+    ov.querySelector('.sub').textContent = score > 0 ? `YOU GOT ${score} APPLES FR` : 'THE NOSTALGIA HIT DIFFERENT';
+    const hiEl = document.getElementById('overlay-hi');
+    if(hiScore > 0) {
+      hiEl.style.display = 'block';
+      document.getElementById('overlay-hi-val').textContent = hiScore;
+    }
+    document.getElementById('start-btn').textContent = score > 0 ? 'TRY AGAIN' : 'PLAY';
+    ov.style.display = 'flex';
+  }
+
+  function updateHUD() {
+    document.getElementById('score-val').textContent = score;
+    document.getElementById('hi-val').textContent = hiScore;
+    document.getElementById('lvl-val').textContent = level;
+  }
+
+  function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // Grid lines
+    ctx.strokeStyle = 'rgba(57,255,20,0.06)';
+    ctx.lineWidth = 0.5;
+    for(let i=0;i<=GRID;i++) {
+      ctx.beginPath(); ctx.moveTo(i*CELL,0); ctx.lineTo(i*CELL,GRID*CELL); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,i*CELL); ctx.lineTo(GRID*CELL,i*CELL); ctx.stroke();
+    }
+
+    // Snake
+    snake.forEach((seg, i) => {
+      const alpha = 1 - (i / snake.length) * 0.55;
+      ctx.fillStyle = i===0 ? `rgba(57,255,20,${alpha})` : `rgba(30,180,10,${alpha})`;
+      ctx.shadowColor = '#39ff14';
+      ctx.shadowBlur = i===0 ? 10 : 4;
+      ctx.fillRect(seg.x*CELL+1, seg.y*CELL+1, CELL-2, CELL-2);
+    });
+
+    // Food
+    ctx.shadowColor = '#ff3333';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#ff3333';
+    ctx.beginPath();
+    ctx.arc(food.x*CELL+CELL/2, food.y*CELL+CELL/2, CELL/2-2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  function drawDead() {
+    ctx.fillStyle = 'rgba(255,0,0,0.18)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#ff3333';
+    ctx.shadowColor = '#ff0000';
+    ctx.shadowBlur = 20;
+    ctx.font = '10px "Press Start 2P"';
+    ctx.textAlign = 'center';
+    ctx.fillText('DEAD!', canvas.width/2, canvas.height/2);
+    ctx.shadowBlur = 0;
+  }
+
+  function setDir(dx, dy) {
+    if(dx===1&&dir.x===-1) return;
+    if(dx===-1&&dir.x===1) return;
+    if(dy===1&&dir.y===-1) return;
+    if(dy===-1&&dir.y===1) return;
+    nextDir = {x:dx, y:dy};
+  }
+
+  document.addEventListener('keydown', e => {
+    if(!running) return;
+    if(e.key==='ArrowUp'||e.key==='w'||e.key==='W') { e.preventDefault(); setDir(0,-1); }
+    if(e.key==='ArrowDown'||e.key==='s'||e.key==='S') { e.preventDefault(); setDir(0,1); }
+    if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A') { e.preventDefault(); setDir(-1,0); }
+    if(e.key==='ArrowRight'||e.key==='d'||e.key==='D') { e.preventDefault(); setDir(1,0); }
+  });
+
+  document.getElementById('btn-up').addEventListener('click', ()=>setDir(0,-1));
+  document.getElementById('btn-down').addEventListener('click', ()=>setDir(0,1));
+  document.getElementById('btn-left').addEventListener('click', ()=>setDir(-1,0));
+  document.getElementById('btn-right').addEventListener('click', ()=>setDir(1,0));
+  document.getElementById('start-btn').addEventListener('click', init);
+
+  draw();
+})();
+</script>
+</body>
+</html>
